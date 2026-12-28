@@ -288,13 +288,9 @@
     ctx.shadowBlur = 8;
     ctx.shadowOffsetY = 3;
 
-    ctx.direction = 'rtl';
-    ctx.font = '600 46px Tahoma, Arial, sans-serif';
-    ctx.fillText('سال جدید چی اتفاقی برایم رخ میده :', W / 2, 240);
-
     ctx.direction = 'ltr';
     ctx.font = `600 62px ${FONT}`;
-    ctx.fillText('Your 2027 will be..', W / 2, 390);
+    ctx.fillText('Your 2027 will be..', W / 2, 300);
     ctx.restore();
   }
 
