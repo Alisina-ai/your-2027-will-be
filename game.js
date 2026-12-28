@@ -189,62 +189,74 @@
     c.closePath();
   }
 
-  // Create a reusable grain texture once, using deterministic noise.
-  // The texture runs horizontally; rotate it for upright wood pieces.
+  // Bake flowing growth rings and knots once, then rotate for upright pieces.
   function makeWood() {
     const wood = document.createElement('canvas');
-    wood.width = 1080;
-    wood.height = 480;
+    wood.width = W;
+    wood.height = H;
     const c = wood.getContext('2d');
     const random = seededRandom(2027);
+    const pixels = c.createImageData(W, H);
+    const data = pixels.data;
+    const knots = [
+      { x: 196, y: 302, rx: 152, ry: 62 },
+      { x: 785, y: 432, rx: 185, ry: 76 },
+      { x: 525, y: 1170, rx: 164, ry: 70 }
+    ];
 
-    c.fillStyle = '#E9A94F';
-    c.fillRect(0, 0, wood.width, wood.height);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const warp = y
+          + 34 * Math.sin(x * 0.0065 + y * 0.009)
+          + 19 * Math.sin(x * 0.012 - y * 0.014)
+          + 7 * Math.sin(x * 0.024 + y * 0.021);
+        let grain = warp + 11 * Math.sin(warp * 0.042 + x * 0.009);
+        let core = 0;
 
-    for (let y = 0; y < wood.height + 10; y += 3 + random() * 8) {
-      const phase = random() * TAU;
-      const frequency = 0.009 + random() * 0.019;
-      const amplitude = 1.5 + random() * 4;
-      const offset = random() * 300;
+        for (const knot of knots) {
+          const dx = (x - knot.x) / knot.rx;
+          const dy = (y - knot.y) / knot.ry;
+          const d2 = dx * dx + dy * dy;
+          if (d2 > 9) continue;
+          const influence = Math.exp(-d2 * 0.75);
+          grain += 105 * influence;
+          core = Math.max(core, Math.exp(-d2 * 65));
+        }
 
-      c.beginPath();
-      for (let x = -5; x <= wood.width + 5; x += 5) {
-        const wave = Math.sin(x * frequency + phase) * amplitude
-          + Math.sin(x * 0.037 + phase * 2) * 1.3
-          + Math.sin((x + offset) * 0.005) * 4;
-        c.lineTo(x, y + wave);
+        const phase = grain * 0.205 + 0.65 * Math.sin(grain * 0.085);
+        const ring = 0.5 + 0.5 * Math.sin(phase);
+        const dark = ring ** 8;
+        const fine = (0.5 + 0.5 * Math.sin(phase * 3.1 + x * 0.013)) ** 12;
+        const light = (1 - ring) ** 3;
+        const shade = 0.5 + 0.5 * Math.sin(grain * 0.055);
+        const noise = (random() - 0.5) * 7;
+        const i = (y * W + x) * 4;
+
+        data[i] = 242 + 9 * light - 25 * dark - 9 * fine - 5 * shade - 55 * core + noise;
+        data[i + 1] = 184 + 24 * light - 39 * dark - 13 * fine - 8 * shade - 76 * core + noise;
+        data[i + 2] = 102 + 40 * light - 39 * dark - 12 * fine - 7 * shade - 51 * core + noise;
+        data[i + 3] = 255;
       }
-
-      c.strokeStyle = random() < 0.8 ? '#C9833A' : '#FFCF78';
-      c.globalAlpha = 0.20 + random() * 0.34;
-      c.lineWidth = 0.7 + random() * 1.9;
-      c.stroke();
     }
 
-    for (let i = 0; i < 17; i++) {
-      const x = random() * wood.width;
-      const y = random() * wood.height;
-      const size = 8 + random() * 18;
-
-      for (let j = 1; j <= 3; j++) {
+    c.putImageData(pixels, 0, 0);
+    for (const knot of knots) {
+      c.save();
+      c.translate(knot.x, knot.y);
+      c.rotate(-0.08);
+      for (let j = 3; j >= 1; j--) {
         c.beginPath();
-        c.ellipse(x, y, size * j * 0.65, j * 2.1, 0.04, 0, TAU);
-        c.strokeStyle = '#C9833A';
-        c.globalAlpha = 0.27;
-        c.lineWidth = 1.1;
+        c.ellipse(0, 0, 10 + j * 8, 3 + j * 3.5, 0, 0, TAU);
+        c.strokeStyle = 'rgba(199,122,46,0.65)';
+        c.lineWidth = 1.8;
         c.stroke();
       }
+      c.beginPath();
+      c.ellipse(0, 0, 13, 5, 0, 0, TAU);
+      c.fillStyle = '#A85E25';
+      c.fill();
+      c.restore();
     }
-
-    c.globalAlpha = 1;
-    const pixels = c.getImageData(0, 0, wood.width, wood.height);
-    for (let i = 0; i < pixels.data.length; i += 4) {
-      const noise = (random() - 0.5) * 12;
-      pixels.data[i] += noise;
-      pixels.data[i + 1] += noise;
-      pixels.data[i + 2] += noise;
-    }
-    c.putImageData(pixels, 0, 0);
     return wood;
   }
 
@@ -272,10 +284,17 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#FFF';
-    ctx.font = `500 56px ${FONT}`;
-    ctx.fillText('Your 2027 will be...', W / 2, 165);
-    ctx.font = `56px ${EMOJI}`;
-    ctx.fillText('😱😱', W / 2, 245);
+    ctx.shadowColor = 'rgba(0,0,0,0.75)';
+    ctx.shadowBlur = 8;
+    ctx.shadowOffsetY = 3;
+
+    ctx.direction = 'rtl';
+    ctx.font = '600 46px Tahoma, Arial, sans-serif';
+    ctx.fillText('سال جدید چی اتفاقی برایم رخ میده :', W / 2, 240);
+
+    ctx.direction = 'ltr';
+    ctx.font = `600 62px ${FONT}`;
+    ctx.fillText('Your 2027 will be..', W / 2, 390);
     ctx.restore();
   }
 
@@ -286,13 +305,12 @@
     ctx.fillRect(tray.left - 3, ledge.y, 3, H - ledge.y);
   }
 
-  function drawCup(slot) {
+  function cupPath(slot) {
     const { left, right, bottom } = slot;
     const radius = Math.min(tray.cupRadius, slot.width / 2);
     const top = tray.top - 1;
     const capY = tray.dividerTop + tray.dividerRadius;
 
-    ctx.beginPath();
     ctx.moveTo(slot.x0, top);
     ctx.lineTo(slot.x1, top);
     ctx.lineTo(slot.x1, capY);
@@ -304,8 +322,6 @@
     ctx.lineTo(left, capY);
     ctx.lineTo(slot.x0, capY);
     ctx.closePath();
-    ctx.fillStyle = '#000';
-    ctx.fill();
   }
 
   function drawIcon(slot) {
@@ -329,17 +345,26 @@
   }
 
   function drawTray() {
+    // Cut the cups out of the wood so the camera remains visible beneath them.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    for (const slot of slots) cupPath(slot);
+    ctx.clip('evenodd');
     fillWood(0, tray.top, W, H - tray.top);
+    ctx.restore();
 
     fillWood(tray.right, tray.wallTop, W - tray.right + 5,
       tray.top - tray.wallTop + 5, 5, true);
-
 
     ctx.fillStyle = 'rgba(255,225,157,0.52)';
     ctx.fillRect(tray.right + 4, tray.wallTop, W - tray.right - 4, 3);
     ctx.fillRect(tray.right, tray.wallTop + 5, 2.5, tray.top - tray.wallTop);
 
-    for (const slot of slots) drawCup(slot);
+    ctx.beginPath();
+    for (const slot of slots) cupPath(slot);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fill();
 
     for (const divider of dividers) {
       const r = divider.radius;
@@ -612,6 +637,7 @@
   function render(t = performance.now()) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
+    window.FortuneCamera?.draw(ctx, W, H);
     ctx.save();
     ctx.translate(cameraX(t), 0);
     drawTray();
