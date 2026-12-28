@@ -34,6 +34,7 @@
   let ui = null;
   let toastTimer = 0;
   let buttonsVisible = false;
+  let clipFailed = false;
 
   // Preload independent copies so the original tray remains untouched.
   const images = new Map();
@@ -261,8 +262,8 @@
     const t = clamp(age / 0.72);
     const k = easeOutBack(t);
     const x = slot.centerX + (540 - slot.centerX) * k;
-    const y = slot.iconY + (900 - slot.iconY) * k;
-    const size = tray.iconSize + (460 - tray.iconSize) * k;
+    const y = slot.iconY + (710 - slot.iconY) * k;
+    const size = tray.iconSize + (420 - tray.iconSize) * k;
     const tilt = (-8 * k + Math.sin(age * 15) * 9 * Math.exp(-age * 2.8)
       + Math.sin(age * 3.2) * 1.3 * t) * Math.PI / 180;
 
@@ -296,7 +297,7 @@
       ctx.shadowColor = 'rgba(0,0,0,.95)';
       ctx.shadowBlur = 19;
       ctx.shadowOffsetY = 8;
-      ctx.fillText(`${slot.label} ${slot.emoji}`, 540, 1230 + 32 * (1 - fade), 1000);
+      ctx.fillText(`${slot.label} ${slot.emoji}`, 540, 990 + 32 * (1 - fade), 1000);
       ctx.restore();
     }
   }
@@ -446,30 +447,31 @@
         50% { opacity:1; transform:translateX(-50%) scale(1.025); }
       }
       #fortune-fx .fx-actions {
-        position:absolute; top:70.5%; left:50%; transform:translate(-50%,-50%);
-        display:flex; gap:calc(var(--u)*3); align-items:center;
+        position:absolute; bottom:30.25%; left:50%; transform:translateX(-50%);
+        display:grid; grid-template-columns:auto auto; align-items:center;
+        gap:calc(var(--u)*2) calc(var(--u)*3);
         animation:fortune-enter .35s ease-out both;
       }
       @keyframes fortune-enter {
-        from { opacity:0; transform:translate(-50%,-30%) scale(.94); }
+        from { opacity:0; transform:translateX(-50%) scale(.94); }
       }
       #fortune-fx .fx-actions button {
-        padding:.85em 1.5em; min-height:44px;
-        font-size:clamp(13px,calc(var(--u)*3.9),22px);
+        padding:0 1.5em; height:calc(var(--u)*11.5);
+        font-size:min(calc(var(--u)*3.9),22px);
         box-shadow:0 4px 18px #0005; border:2px solid white;
       }
       #fortune-fx .fx-actions .fx-share { color:white; background:#111c; }
       #fortune-fx .fx-actions .fx-clip {
-        position:absolute; top:calc(100% + var(--u)*2.5); left:50%;
-        transform:translateX(-50%); background:#2EE6A6; border-color:#2EE6A6;
-      }
-      #fortune-fx .fx-actions .fx-clip:active {
-        transform:translateX(-50%) scale(.94);
+        grid-column:1 / -1; justify-self:center;
+        background:#2EE6A6; border-color:#2EE6A6;
       }
       #fortune-fx .fx-actions .fx-clip:disabled {
         background:#222; color:#ddd; border-color:#888; cursor:default;
       }
-      #fortune-fx .fx-toast { top:68%; }
+      #fortune-fx .fx-toast {
+        bottom:45%; max-width:94%; width:max-content; white-space:normal;
+        font-size:clamp(10px,calc(var(--u)*3),16px);
+      }
       #fortune-fx .fx-footer {
         position:absolute; width:100%; opacity:.55; white-space:nowrap;
         bottom:max(1.3%,env(safe-area-inset-bottom,0px));
@@ -508,15 +510,19 @@
       clip.disabled = true;
       clip.addEventListener('click', shareClip);
       window.addEventListener('fortune:reset', () => {
+        clipFailed = false;
         clip.hidden = false;
         clip.disabled = true;
         clip.textContent = 'Preparing clip…';
       });
       window.addEventListener('fortune:clipready', event => {
-        const ready = Boolean(event.detail?.blob);
-        clip.hidden = !ready;
-        clip.disabled = !ready;
-        clip.textContent = ready ? '🎬 Share clip' : 'Preparing clip…';
+        clipFailed = !event.detail?.blob?.size;
+        clip.hidden = clipFailed;
+        clip.disabled = false;
+        clip.textContent = clipFailed ? '🎬 Save clip' : '🎬 Share clip';
+        if (clipFailed && buttonsVisible) {
+          toast('Clip not supported in this browser — open in Safari');
+        }
       });
     }
     const notice = el('div', 'toast');
@@ -614,6 +620,7 @@
     if (ui && !buttonsVisible && age >= 1.2) {
       buttonsVisible = true;
       ui.actions.hidden = false;
+      if (clipFailed) toast('Clip not supported in this browser — open in Safari');
     }
   });
 })();
