@@ -12,6 +12,11 @@
     return Math.max(lo, Math.min(hi, x));
   }
 
+  function random(world) {
+    world.rngState = (Math.imul(world.rngState, 1664525) + 1013904223) >>> 0;
+    return world.rngState / 4294967296;
+  }
+
   function prepare(geometry) {
     if (cache.has(geometry)) return cache.get(geometry);
 
@@ -48,6 +53,10 @@
       },
       active: false,
       impacts: [],
+      flightTime: 0,
+      hopUntil: 0,
+      rngState: 0,
+      gateOn: false,
       restTime: 0,
       capTime: 0,
       capId: null,
@@ -57,7 +66,7 @@
     };
   }
 
-  function launch(world, power = 0, spin = 0, angleJit = 0, speedJit = 1) {
+  function launch(world, power = 0, spin = 0, angleJit = 0, speedJit = 1, seed = 1) {
     const b = world.ball;
     const speed = (1120 + clamp(power, 0, 1) * 300) * speedJit;
     const angle = LAUNCH_ANGLE + angleJit;
@@ -71,6 +80,8 @@
     world.slot = 0;
     world.restTime = 0;
     world.flightTime = 0;
+    world.rngState = seed >>> 0;
+    world.hopUntil = 11 + random(world) * 1.5;
     world.gateOn = false;
     world.capTime = 0;
     world.capId = null;
@@ -82,6 +93,19 @@
     if (!world.silent && speed > 20) {
       world.impacts.push({ speed, kind });
     }
+  }
+
+  function hop(world) {
+    const b = world.ball;
+    const tray = world.geometry.tray;
+    const t = clamp((world.flightTime - 2) / (world.hopUntil - 2), 0, 1);
+    const height = (110 + 410 * (1 - t) ** 2) * (0.8 + random(world) * 0.4);
+    const depth = Math.max(0, b.y + b.radius - tray.dividerTop);
+    const upward = Math.sqrt(2 * GRAVITY * (depth + height));
+
+    b.vy = Math.min(b.vy, -upward);
+    const direction = random(world) < 0.5 ? -1 : 1;
+    b.vx += direction * (60 + random(world) * 120);
   }
 
   function collide(world, s, h) {
@@ -145,6 +169,12 @@
       }
 
       b.omega = rolling / b.radius;
+
+      // Boost only incoming contacts on upward-facing cup surfaces.
+      if (world.flightTime < world.hopUntil && ny < -1e-8 &&
+          (bottom || s.kind === 'divider')) {
+        hop(world);
+      }
     }
 
     return s.kind === 'divider' && u === 0 && ny < -0.2 ? s : null;
@@ -178,6 +208,15 @@
         const contact = collide(world, c, h);
         if (contact) cap = contact;
       }
+    }
+
+    if (world.flightTime < world.hopUntil) {
+      // Preserve the direction produced by wall and rim collisions.
+      b.vx = (b.vx < 0 ? -1 : 1) * clamp(Math.abs(b.vx), 120, 900);
+      world.restTime = 0;
+      world.capTime = 0;
+      world.capId = null;
+      return;
     }
 
     const speed = Math.hypot(b.vx, b.vy);
@@ -224,7 +263,7 @@
   }
 
   function settledSlot(world) {
-    return world.slot;
+    return world.flightTime < world.hopUntil ? 0 : world.slot;
   }
 
   function findPowerForSlot(geometry, slotId) {
@@ -233,34 +272,31 @@
 
     const data = prepare(geometry);
     if (!data.powers) {
-      const w = createWorld(geometry);
-      w.silent = true;
-      const best = new Array(geometry.slots.length + 1).fill(null);
-      const lengths = new Array(best.length).fill(0);
-      let previous = 0;
-      let start = 0;
+      data.powers = new Array(geometry.slots.length + 1).fill(null);
+      data.searchIndex = 0;
+    }
 
-      for (let i = 0; i <= 501; i++) {
-        let result = 0;
-        if (i <= 500) {
-          launch(w, i / 500, 0);
-          for (let frame = 0; frame < 1200 && w.active; frame++) {
-            step(w, DT);
-          }
-          result = settledSlot(w);
-        }
+    if (data.powers[slotId]) return data.powers[slotId];
 
-        if (result !== previous) {
-          const length = i - start;
-          if (previous && length > lengths[previous]) {
-            lengths[previous] = length;
-            best[previous] = Math.floor((start + i - 1) / 2) / 500;
-          }
-          previous = result;
-          start = i;
-        }
+    const w = createWorld(geometry);
+    w.silent = true;
+
+    // Replay deterministic power/seed pairs with the live physics.
+    // Cache other successful landings so later requests can reuse them.
+    while (data.searchIndex < 512 && !data.powers[slotId]) {
+      const i = ++data.searchIndex;
+      const seed = Math.imul(i, 0x9e3779b1) >>> 0;
+      const power = ((i * 137) % 501) / 500;
+      launch(w, power, 0, 0, 1, seed);
+
+      for (let frame = 0; frame < 3600 && w.active; frame++) {
+        step(w, DT);
       }
-      data.powers = best;
+
+      const result = settledSlot(w);
+      if (result && !data.powers[result]) {
+        data.powers[result] = { power, seed };
+      }
     }
     return data.powers[slotId];
   }

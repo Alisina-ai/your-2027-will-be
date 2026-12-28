@@ -21,7 +21,7 @@
     right: 1040,
     top: 1370,
     bottom: H,
-    wallTop: 960,
+    wallTop: 300,
     dividerTop: 1370,
     dividerRadius: 11,
     cupBottom: 1515,
@@ -528,7 +528,7 @@
   };
 
   const overlays = [];
-  let forcedPower = null;
+  let forcedShot = null;
   let pointerId = null;
   let chargeStart = 0;
   let swingTime = 0;
@@ -566,7 +566,7 @@
     if (state.mode !== 'idle' && state.mode !== 'charging') return false;
     clearTimeout(autoTimer);
     pointerId = null;
-    state.power = forcedPower ?? Math.max(0, Math.min(1, power));
+    state.power = forcedShot?.power ?? Math.max(0, Math.min(1, power));
     state.mode = 'swinging';
     swingTime = 0;
     accumulator = 0;
@@ -680,13 +680,14 @@
 
       state.clubAngle = contactAngle;
       state.mode = 'flying';
-      const luck = forcedPower === null;
+      const luck = forcedShot === null;
+      const seed = forcedShot?.seed ?? (Math.random() * 4294967296 >>> 0);
       const spin = luck ? (Math.random() - 0.5) * 6 : 0;
       // Each player's luck: small random change of angle and speed,
       // so the same swing power can end in a different slot.
       const angleJit = luck ? (Math.random() - 0.5) * 0.16 : 0;
       const speedJit = luck ? 1 + (Math.random() - 0.5) * 0.18 : 1;
-      physics.launch(world, state.power, spin, angleJit, speedJit);
+      physics.launch(world, state.power, spin, angleJit, speedJit, seed);
       emit('swing', { power: state.power });
       panStart = performance.now() + 250;
       dt = swingTime - 0.21;
@@ -768,7 +769,7 @@
   preloadImages().then(() => render());
 
   if (Number.isInteger(target) && target >= 1 && target <= slots.length) {
-    forcedPower = physics.findPowerForSlot(geometry, target);
+    forcedShot = physics.findPowerForSlot(geometry, target);
   }
 
   if (params.get('auto') === '1') {
