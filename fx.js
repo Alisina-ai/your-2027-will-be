@@ -54,7 +54,7 @@
       return slots.find(s => s.id === value.id) || slots[value.index];
     }
     if (typeof value === 'number') {
-      return slots[value] || slots.find(s => s.id === value);
+      return slots.find(s => s.id === value) || slots[value - 1];
     }
     return slots.find(s => String(s.id) === String(value)) ||
       slots[Number(value)];
@@ -136,7 +136,7 @@
 
   function buzz(ms) {
     try {
-      if (navigator.vibrate) navigator.vibrate(ms);
+      if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) { try { navigator.vibrate(ms); } catch (e) {} }
     } catch {}
   }
 

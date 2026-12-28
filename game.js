@@ -22,7 +22,7 @@
     top: 1574,
     bottom: H,
     wallTop: ledge.y,
-    dividerTop: 1480,
+    dividerTop: 1628,
     dividerRadius: 6,
     cupBottom: 1788,
     cupRadius: 42,
@@ -76,8 +76,8 @@
       width: right - left,
       bottom: tray.cupBottom,
       iconY: tray.iconCenterY,
-      supportY: tray.iconTop,
-      restingBallY: tray.iconTop - BALL_RADIUS
+      supportY: tray.iconCenterY + 16,
+      restingBallY: tray.iconCenterY + 16 - BALL_RADIUS
     };
   });
 
@@ -648,8 +648,13 @@
 
       state.clubAngle = contactAngle;
       state.mode = 'flying';
-      const spin = forcedPower === null ? (Math.random() - 0.5) * 3 : 0;
-      physics.launch(world, state.power, spin);
+      const luck = forcedPower === null;
+      const spin = luck ? (Math.random() - 0.5) * 6 : 0;
+      // Each player's luck: small random change of angle and speed,
+      // so the same swing power can end in a different slot.
+      const angleJit = luck ? (Math.random() - 0.5) * 0.16 : 0;
+      const speedJit = luck ? 1 + (Math.random() - 0.5) * 0.18 : 1;
+      physics.launch(world, state.power, spin, angleJit, speedJit);
       emit('swing', { power: state.power });
       dt = swingTime - 0.21;
       swingTime = 0.21;

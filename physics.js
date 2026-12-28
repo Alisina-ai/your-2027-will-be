@@ -57,13 +57,14 @@
     };
   }
 
-  function launch(world, power = 0, spin = 0) {
+  function launch(world, power = 0, spin = 0, angleJit = 0, speedJit = 1) {
     const b = world.ball;
-    const speed = 900 + clamp(power, 0, 1) * 2600;
+    const speed = (900 + clamp(power, 0, 1) * 2600) * speedJit;
+    const angle = LAUNCH_ANGLE + angleJit;
 
     Object.assign(b, world.geometry.ballStart);
-    b.vx = Math.cos(LAUNCH_ANGLE) * speed;
-    b.vy = Math.sin(LAUNCH_ANGLE) * speed;
+    b.vx = Math.cos(angle) * speed;
+    b.vy = Math.sin(angle) * speed;
     b.omega = b.vx / b.radius + spin;
 
     world.active = true;
@@ -115,7 +116,7 @@
     if (vn < 0) {
       const incoming = -vn;
       const bottom = s.kind === 'slot-bottom' || s.kind === 'floor';
-      const restitution = incoming < 35 ? 0 : bottom ? 0.3 : 0.55;
+      const restitution = incoming < 35 ? 0 : bottom ? 0.3 : s.kind === 'divider' ? 0.62 : 0.55;
       const impulse = incoming * (1 + restitution);
 
       b.vx += nx * impulse;
