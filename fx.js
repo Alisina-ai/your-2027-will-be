@@ -34,7 +34,6 @@
   let ui = null;
   let toastTimer = 0;
   let buttonsVisible = false;
-  let clipFailed = false;
 
   // Preload independent copies so the original tray remains untouched.
   const images = new Map();
@@ -76,7 +75,6 @@
         master = audio.createGain();
         master.gain.value = muted ? 0 : 0.72;
         master.connect(audio.destination);
-        window.FortuneAudio = { ctx: audio, master };
 
         noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
         const samples = noiseBuffer.getChannelData(0);
@@ -357,47 +355,6 @@
     }
   }
 
-  function shareClip() {
-    const recorder = window.FortuneRecorder;
-    const blob = recorder?.lastBlob;
-    if (!reveal || !blob) return;
-
-    const { label, emoji } = reveal.slot;
-    const type = (blob.type || recorder.mime).split(';')[0];
-    const extension = type === 'video/mp4' ? 'mp4' : 'webm';
-    const name = `my-2027-${label}.${extension}`;
-
-    function download() {
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-      toast('Clip saved');
-    }
-
-    try {
-      const file = new File([blob], name, { type });
-      const files = [file];
-      if (navigator.share && navigator.canShare?.({ files })) {
-        navigator.share({
-          files,
-          title: 'Your 2027 will be…',
-          text: `My 2027 will be… ${label} ${emoji}! Try yours: ${location.origin + location.pathname}`
-        }).catch(err => {
-          if (err.name !== 'AbortError') download();
-        });
-        return;
-      }
-    } catch {
-      // Fall back to saving the clip when file sharing is unavailable.
-    }
-    download();
-  }
-
   function createUI() {
     const style = document.createElement('style');
     style.setAttribute('data-game-ui', '');
@@ -447,9 +404,9 @@
         50% { opacity:1; transform:translateX(-50%) scale(1.025); }
       }
       #fortune-fx .fx-actions {
-        position:absolute; bottom:30.25%; left:50%; transform:translateX(-50%);
+        position:absolute; bottom:calc(30.25% + var(--u)*13.5); left:50%; transform:translateX(-50%);
         display:grid; grid-template-columns:auto auto; align-items:center;
-        gap:calc(var(--u)*2) calc(var(--u)*3);
+        gap:calc(var(--u)*3);
         animation:fortune-enter .35s ease-out both;
       }
       @keyframes fortune-enter {
@@ -461,13 +418,6 @@
         box-shadow:0 4px 18px #0005; border:2px solid white;
       }
       #fortune-fx .fx-actions .fx-share { color:white; background:#111c; }
-      #fortune-fx .fx-actions .fx-clip {
-        grid-column:1 / -1; justify-self:center;
-        background:#2EE6A6; border-color:#2EE6A6;
-      }
-      #fortune-fx .fx-actions .fx-clip:disabled {
-        background:#222; color:#ddd; border-color:#888; cursor:default;
-      }
       #fortune-fx .fx-toast {
         bottom:45%; max-width:94%; width:max-content; white-space:normal;
         font-size:clamp(10px,calc(var(--u)*3),16px);
@@ -505,26 +455,6 @@
     const actions = el('div', 'actions');
     const again = el('button', 'again', 'Swing again', actions);
     const share = el('button', 'share', 'Share', actions);
-    if (window.FortuneRecorder?.supported) {
-      const clip = el('button', 'clip', 'Preparing clip…', actions);
-      clip.disabled = true;
-      clip.addEventListener('click', shareClip);
-      window.addEventListener('fortune:reset', () => {
-        clipFailed = false;
-        clip.hidden = false;
-        clip.disabled = true;
-        clip.textContent = 'Preparing clip…';
-      });
-      window.addEventListener('fortune:clipready', event => {
-        clipFailed = !event.detail?.blob?.size;
-        clip.hidden = clipFailed;
-        clip.disabled = false;
-        clip.textContent = clipFailed ? '🎬 Save clip' : '🎬 Share clip';
-        if (clipFailed && buttonsVisible) {
-          toast('Clip not supported in this browser — open in Safari');
-        }
-      });
-    }
     const notice = el('div', 'toast');
     notice.setAttribute('role', 'status');
     el('div', 'footer', 'Built with GPT-6.3 Astra on GMI Cloud');
@@ -620,7 +550,6 @@
     if (ui && !buttonsVisible && age >= 1.2) {
       buttonsVisible = true;
       ui.actions.hidden = false;
-      if (clipFailed) toast('Clip not supported in this browser — open in Safari');
     }
   });
 })();
