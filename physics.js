@@ -3,9 +3,9 @@
 
   const DT = 1 / 120;
   const SUBSTEPS = 4;
-  const GRAVITY = 3600;
+  const GRAVITY = 3000;
   const MAX_SPEED = 5200;
-  const LAUNCH_ANGLE = -25 * Math.PI / 180;
+  const LAUNCH_ANGLE = -24 * Math.PI / 180;
   const cache = new WeakMap();
 
   function clamp(x, lo, hi) {
@@ -59,7 +59,7 @@
 
   function launch(world, power = 0, spin = 0, angleJit = 0, speedJit = 1) {
     const b = world.ball;
-    const speed = (900 + clamp(power, 0, 1) * 2600) * speedJit;
+    const speed = (2350 + clamp(power, 0, 1) * 1100) * speedJit;
     const angle = LAUNCH_ANGLE + angleJit;
 
     Object.assign(b, world.geometry.ballStart);
@@ -116,7 +116,7 @@
     if (vn < 0) {
       const incoming = -vn;
       const bottom = s.kind === 'slot-bottom' || s.kind === 'floor';
-      const restitution = incoming < 35 ? 0 : bottom ? 0.3 : s.kind === 'divider' ? 0.62 : 0.55;
+      const restitution = incoming < 35 ? 0 : bottom ? (incoming > 260 ? 0.5 : 0.2) : s.kind === 'divider' ? 0.64 : 0.5;
       const impulse = incoming * (1 + restitution);
 
       b.vx += nx * impulse;

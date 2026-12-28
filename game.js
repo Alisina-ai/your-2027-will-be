@@ -19,11 +19,11 @@
   const tray = {
     left: ledge.width,
     right: 1022,
-    top: 1574,
+    top: 1634,
     bottom: H,
-    wallTop: ledge.y,
-    dividerTop: 1628,
-    dividerRadius: 6,
+    wallTop: 620,
+    dividerTop: 1634,
+    dividerRadius: 9,
     cupBottom: 1788,
     cupRadius: 42,
     iconSize: 116,
@@ -96,11 +96,11 @@
 
   const walls = [
     segment('left-boundary', 'wall', 0, -H, 0, H, 0, { invisible: true }),
-    segment('right-boundary', 'wall', W, -H, W, tray.wallTop, 0, {
+    segment('right-boundary', 'wall', tray.right, -H, tray.right, tray.wallTop, 0, {
       invisible: true
     }),
-    segment('right-wall-top', 'wall', tray.right, tray.wallTop, W, tray.wallTop),
     segment('right-wall', 'wall', tray.right, tray.wallTop, tray.right, H),
+    segment('left-pillar', 'wall', ledge.width, ledge.y + ledge.height, ledge.width, tray.top),
     segment('tray-left', 'wall', tray.left, tray.top, tray.left, H)
   ];
 
@@ -341,6 +341,10 @@
 
     fillWood(tray.right, tray.wallTop, W - tray.right + 5,
       tray.top - tray.wallTop + 5, 5, true);
+    // left side wall above the ledge
+    fillWood(0, tray.wallTop, 30, ledge.y - tray.wallTop + 4, 5, true);
+    // left pillar under the ledge (like the original's side wall)
+    fillWood(0, ledge.y + ledge.height - 4, ledge.width, tray.top - ledge.y - ledge.height + 8);
 
     ctx.fillStyle = 'rgba(255,225,157,0.52)';
     ctx.fillRect(tray.right + 4, tray.wallTop, W - tray.right - 4, 3);
