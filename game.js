@@ -341,7 +341,7 @@
   }
 
   function drawTray() {
-    // Cut the cups out of the wood so the camera remains visible beneath them.
+    // Cut the cups out of the wood to expose the black background.
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
@@ -556,6 +556,7 @@
     swingTime = 0;
     accumulator = 0;
     panStart = 0;
+    emit('reset');
   }
 
   function autoSwing(power = Math.random()) {
@@ -633,7 +634,6 @@
   function render(t = performance.now()) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
-    window.FortuneCamera?.draw(ctx, W, H);
     ctx.save();
     ctx.translate(cameraX(t), 0);
     drawTray();

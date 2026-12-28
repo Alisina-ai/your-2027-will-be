@@ -26,8 +26,6 @@
   }
 
   let muted = read('fortune2027.muted', '0') === '1';
-  let cameraEnabled = new URLSearchParams(location.search).get('cam') !== '0'
-    && read('fortune-cam', '1') !== '0';
   let swings = Math.max(0, parseInt(read('fortune2027.swings', '0'), 10) || 0);
   let reveal = null;
   let pending = null;
@@ -77,6 +75,7 @@
         master = audio.createGain();
         master.gain.value = muted ? 0 : 0.72;
         master.connect(audio.destination);
+        window.FortuneAudio = { ctx: audio, master };
 
         noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
         const samples = noiseBuffer.getChannelData(0);
@@ -357,6 +356,47 @@
     }
   }
 
+  function shareClip() {
+    const recorder = window.FortuneRecorder;
+    const blob = recorder?.lastBlob;
+    if (!reveal || !blob) return;
+
+    const { label, emoji } = reveal.slot;
+    const type = (blob.type || recorder.mime).split(';')[0];
+    const extension = type === 'video/mp4' ? 'mp4' : 'webm';
+    const name = `my-2027-${label}.${extension}`;
+
+    function download() {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      toast('Clip saved');
+    }
+
+    try {
+      const file = new File([blob], name, { type });
+      const files = [file];
+      if (navigator.share && navigator.canShare?.({ files })) {
+        navigator.share({
+          files,
+          title: 'Your 2027 will be…',
+          text: `My 2027 will be… ${label} ${emoji}! Try yours: ${location.origin + location.pathname}`
+        }).catch(err => {
+          if (err.name !== 'AbortError') download();
+        });
+        return;
+      }
+    } catch {
+      // Fall back to saving the clip when file sharing is unavailable.
+    }
+    download();
+  }
+
   function createUI() {
     const style = document.createElement('style');
     style.setAttribute('data-game-ui', '');
@@ -378,7 +418,7 @@
         transition:transform .15s;
       }
       #fortune-fx button:active { transform:scale(.94); }
-      #fortune-fx .fx-count,#fortune-fx .fx-mute,#fortune-fx .fx-camera {
+      #fortune-fx .fx-count,#fortune-fx .fx-mute {
         position:absolute; top:max(1.5%,env(safe-area-inset-top,0px));
       }
       #fortune-fx .fx-count {
@@ -386,22 +426,10 @@
         font-size:clamp(10px,calc(var(--u)*2.8),15px);
         line-height:44px; font-weight:600;
       }
-      #fortune-fx .fx-mute,#fortune-fx .fx-camera {
+      #fortune-fx .fx-mute {
         right:max(2%,env(safe-area-inset-right,0px));
         width:44px; height:44px; padding:0; background:#ffffff12;
         color:white; font-size:clamp(16px,calc(var(--u)*4.6),23px);
-      }
-      #fortune-fx .fx-camera {
-        right:calc(max(2%,env(safe-area-inset-right,0px)) + 50px);
-      }
-      #fortune-fx .fx-camera[aria-pressed="false"] {
-        opacity:.55;
-      }
-      #fortune-fx .fx-camera[aria-pressed="false"]::after {
-        content:''; position:absolute; top:21px; left:9px;
-        width:26px; height:2px; border-radius:2px;
-        background:white; transform:rotate(-45deg);
-        box-shadow:0 0 2px #000;
       }
       #fortune-fx .fx-hint,#fortune-fx .fx-toast {
         position:absolute; left:50%; transform:translateX(-50%);
@@ -431,6 +459,16 @@
         box-shadow:0 4px 18px #0005; border:2px solid white;
       }
       #fortune-fx .fx-actions .fx-share { color:white; background:#111c; }
+      #fortune-fx .fx-actions .fx-clip {
+        position:absolute; top:calc(100% + var(--u)*2.5); left:50%;
+        transform:translateX(-50%); background:#2EE6A6; border-color:#2EE6A6;
+      }
+      #fortune-fx .fx-actions .fx-clip:active {
+        transform:translateX(-50%) scale(.94);
+      }
+      #fortune-fx .fx-actions .fx-clip:disabled {
+        background:#222; color:#ddd; border-color:#888; cursor:default;
+      }
       #fortune-fx .fx-toast { top:68%; }
       #fortune-fx .fx-footer {
         position:absolute; width:100%; opacity:.55; white-space:nowrap;
@@ -461,11 +499,26 @@
 
     const count = el('div', 'count', `Swings: ${swings}`);
     const mute = el('button', 'mute');
-    const camera = el('button', 'camera', '📷');
     const hint = el('div', 'hint', 'Hold to charge • Release to swing');
     const actions = el('div', 'actions');
     const again = el('button', 'again', 'Swing again', actions);
     const share = el('button', 'share', 'Share', actions);
+    if (window.FortuneRecorder?.supported) {
+      const clip = el('button', 'clip', 'Preparing clip…', actions);
+      clip.disabled = true;
+      clip.addEventListener('click', shareClip);
+      window.addEventListener('fortune:reset', () => {
+        clip.hidden = false;
+        clip.disabled = true;
+        clip.textContent = 'Preparing clip…';
+      });
+      window.addEventListener('fortune:clipready', event => {
+        const ready = Boolean(event.detail?.blob);
+        clip.hidden = !ready;
+        clip.disabled = !ready;
+        clip.textContent = ready ? '🎬 Share clip' : 'Preparing clip…';
+      });
+    }
     const notice = el('div', 'toast');
     notice.setAttribute('role', 'status');
     el('div', 'footer', 'Built with GPT-6.3 Astra on GMI Cloud');
@@ -484,20 +537,6 @@
       if (!muted) unlockAudio();
       if (master) master.gain.setTargetAtTime(muted ? 0 : 0.72, audio.currentTime, 0.01);
       updateMute();
-    });
-
-    function updateCamera() {
-      camera.setAttribute('aria-label', cameraEnabled ? 'Turn camera off' : 'Turn camera on');
-      camera.setAttribute('aria-pressed', String(cameraEnabled));
-    }
-    updateCamera();
-
-    camera.addEventListener('click', () => {
-      cameraEnabled = !cameraEnabled;
-      save('fortune-cam', cameraEnabled ? 1 : 0);
-      if (cameraEnabled) window.FortuneCamera?.start();
-      else window.FortuneCamera?.stop();
-      updateCamera();
     });
 
     again.addEventListener('click', () => {
