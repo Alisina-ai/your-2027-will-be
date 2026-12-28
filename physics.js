@@ -3,9 +3,9 @@
 
   const DT = 1 / 120;
   const SUBSTEPS = 4;
-  const GRAVITY = 1400;
+  const GRAVITY = 1000;
   const MAX_SPEED = 5200;
-  const LAUNCH_ANGLE = -54 * Math.PI / 180;
+  const LAUNCH_ANGLE = -50 * Math.PI / 180;
   const cache = new WeakMap();
 
   function clamp(x, lo, hi) {
@@ -59,7 +59,7 @@
 
   function launch(world, power = 0, spin = 0, angleJit = 0, speedJit = 1) {
     const b = world.ball;
-    const speed = (1250 + clamp(power, 0, 1) * 420) * speedJit;
+    const speed = (1120 + clamp(power, 0, 1) * 300) * speedJit;
     const angle = LAUNCH_ANGLE + angleJit;
 
     Object.assign(b, world.geometry.ballStart);
@@ -71,6 +71,7 @@
     world.slot = 0;
     world.restTime = 0;
     world.flightTime = 0;
+    world.gateOn = false;
     world.capTime = 0;
     world.capId = null;
     world.accumulator = 0;
@@ -167,12 +168,13 @@
     b.angle += b.omega * h;
 
     world.flightTime = (world.flightTime || 0) + h;
+    if (b.x > g.tray.left + b.radius + 30) world.gateOn = true;
 
     let cap = null;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < world.colliders.length; i++) {
         const c = world.colliders[i];
-        if (c.kind === 'ledge' && world.flightTime > 0.2) continue;
+        if (c.kind === 'gate' && !world.gateOn) continue;
         const contact = collide(world, c, h);
         if (contact) cap = contact;
       }

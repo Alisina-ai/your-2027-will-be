@@ -13,7 +13,7 @@
   const BALL_RADIUS = 52;
 
   const ledge = {
-    x: 250, y: 990, width: 190, height: 30, corner: 8
+    x: -520, y: 960, width: 540, height: 30, corner: 8
   };
 
   const tray = {
@@ -35,7 +35,7 @@
   tray.iconTop = tray.iconCenterY - tray.iconSize / 2;
 
   const ballStart = {
-    x: 345,
+    x: -142,
     y: ledge.y - BALL_RADIUS,
     radius: BALL_RADIUS,
     angle: 0
@@ -43,7 +43,7 @@
 
   // The club is drawn in local coordinates about its upper grip.
   const club = {
-    pivot: { x: 478, y: 534 },
+    pivot: { x: -85, y: 560 },
     length: 371,
     restAngle: 0.466,
     headWidth: 65,
@@ -95,14 +95,13 @@
   }
 
   const walls = [
-    segment('left-boundary', 'wall', tray.left, -H, tray.left, H),
+    segment('left-gate', 'gate', tray.left, -H, tray.left, ledge.y),
+    segment('left-wall', 'wall', tray.left, ledge.y, tray.left, H),
     segment('right-boundary', 'wall', tray.right, -H, tray.right, H),
   ];
 
   const ledgeSegments = [
-    segment('ledge-top', 'ledge', ledge.x, ledge.y, ledge.x + ledge.width, ledge.y),
-    segment('ledge-bottom', 'ledge', ledge.x, ledge.y + ledge.height,
-      ledge.x + ledge.width, ledge.y + ledge.height)
+    segment('ledge-top', 'ledge', ledge.x, ledge.y, tray.left, ledge.y)
   ];
 
   const dividers = Array.from({ length: tray.slotCount - 1 }, (_, i) => {
@@ -282,14 +281,10 @@
   }
 
   function drawLedge() {
-    const { x, y, width, height, corner } = ledge;
-    fillWood(x - corner, y, width + corner, height, corner);
-
+    fillWood(ledge.x, ledge.y, tray.left - ledge.x, H - ledge.y, 8, true);
     ctx.fillStyle = 'rgba(255,224,156,0.55)';
-    ctx.fillRect(x, y, width - corner, 2.5);
-
-    ctx.fillStyle = 'rgba(129,66,19,0.25)';
-    ctx.fillRect(x, y + height - 4, width - corner, 4);
+    ctx.fillRect(ledge.x, ledge.y, tray.left - ledge.x, 3);
+    ctx.fillRect(tray.left - 3, ledge.y, 3, H - ledge.y);
   }
 
   function drawCup(slot) {
@@ -334,8 +329,7 @@
 
     fillWood(tray.right, tray.wallTop, W - tray.right + 5,
       tray.top - tray.wallTop + 5, 5, true);
-    // left side wall
-    fillWood(-5, tray.wallTop, tray.left + 5, tray.top - tray.wallTop + 5, 5, true);
+
 
     ctx.fillStyle = 'rgba(255,225,157,0.52)';
     ctx.fillRect(tray.right + 4, tray.wallTop, W - tray.right - 4, 3);
@@ -513,6 +507,15 @@
   let lastTime = 0;
   let autoTimer = 0;
 
+  const CAM_START = tray.left - ledge.x - 40; // 500: board starts panned to the ledge
+  let panStart = 0;
+  function cameraX(now) {
+    if (!panStart) return CAM_START;
+    const u = Math.max(0, Math.min(1, (now - panStart) / 750));
+    const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+    return CAM_START * (1 - e);
+  }
+
   function emit(type, detail = {}) {
     window.dispatchEvent(new CustomEvent(`fortune:${type}`, { detail }));
   }
@@ -527,6 +530,7 @@
     state.slot = 0;
     swingTime = 0;
     accumulator = 0;
+    panStart = 0;
   }
 
   function autoSwing(power = Math.random()) {
@@ -579,7 +583,7 @@
   });
 
   function drawMeter() {
-    const x = 24, y = 904, w = 296, h = 28;
+    const x = 60, y = 700, w = 320, h = 28;
     ctx.save();
 
     roundedRect(ctx, x, y, w, h, h / 2);
@@ -604,11 +608,14 @@
   function render(t = performance.now()) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
-    drawTitle();
-    if (state.mode !== 'flying' && state.mode !== 'settled') drawLedge();
+    ctx.save();
+    ctx.translate(cameraX(t), 0);
     drawTray();
+    drawLedge();
     drawClub(state.clubAngle);
     drawBall(world.ball);
+    ctx.restore();
+    drawTitle();
 
     if (state.mode === 'charging' && !recording) drawMeter();
 
@@ -651,6 +658,7 @@
       const speedJit = luck ? 1 + (Math.random() - 0.5) * 0.18 : 1;
       physics.launch(world, state.power, spin, angleJit, speedJit);
       emit('swing', { power: state.power });
+      panStart = performance.now() + 250;
       dt = swingTime - 0.21;
       swingTime = 0.21;
     }
@@ -659,7 +667,7 @@
 
     swingTime += dt;
     const follow = Math.min(1, (swingTime - 0.21) / 0.22);
-    state.clubAngle = contactAngle - 1.05 * (1 - (1 - follow) ** 3);
+    state.clubAngle = contactAngle - 0.4 * (1 - (1 - follow) ** 3);
 
     accumulator += dt;
     while (accumulator + 1e-10 >= fixedDt && state.mode === 'flying') {
