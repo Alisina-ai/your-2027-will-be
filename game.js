@@ -19,10 +19,10 @@
   const tray = {
     left: 20,
     right: 1040,
-    top: 1344,
+    top: 1370,
     bottom: H,
     wallTop: 960,
-    dividerTop: 1344,
+    dividerTop: 1370,
     dividerRadius: 11,
     cupBottom: 1515,
     cupRadius: 30,
@@ -76,8 +76,8 @@
       width: right - left,
       bottom: tray.cupBottom,
       iconY: tray.iconCenterY,
-      supportY: tray.iconCenterY + 16,
-      restingBallY: tray.iconCenterY + 16 - BALL_RADIUS
+      supportY: tray.cupBottom,
+      restingBallY: tray.cupBottom - BALL_RADIUS
     };
   });
 
@@ -114,8 +114,7 @@
     );
   });
 
-  // Each icon acts as a physical support so the ball settles on top
-  // of the artwork rather than overlapping it at the wooden cup bottom.
+  // The ball settles at the cup bottom, covering most of the icon.
   const slotBottoms = slots.map(slot =>
     segment(`slot-${slot.id}-support`, 'slot-bottom',
       slot.left, slot.supportY, slot.right, slot.supportY,
@@ -291,14 +290,19 @@
     const { left, right, bottom } = slot;
     const radius = Math.min(tray.cupRadius, slot.width / 2);
     const top = tray.top - 1;
+    const capY = tray.dividerTop + tray.dividerRadius;
 
     ctx.beginPath();
-    ctx.moveTo(left, top);
-    ctx.lineTo(right, top);
+    ctx.moveTo(slot.x0, top);
+    ctx.lineTo(slot.x1, top);
+    ctx.lineTo(slot.x1, capY);
+    ctx.lineTo(right, capY);
     ctx.lineTo(right, bottom - radius);
     ctx.quadraticCurveTo(right, bottom, right - radius, bottom);
     ctx.lineTo(left + radius, bottom);
     ctx.quadraticCurveTo(left, bottom, left, bottom - radius);
+    ctx.lineTo(left, capY);
+    ctx.lineTo(slot.x0, capY);
     ctx.closePath();
     ctx.fillStyle = '#000';
     ctx.fill();
