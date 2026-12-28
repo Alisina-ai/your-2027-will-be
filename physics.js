@@ -3,9 +3,9 @@
 
   const DT = 1 / 120;
   const SUBSTEPS = 4;
-  const GRAVITY = 3000;
+  const GRAVITY = 1400;
   const MAX_SPEED = 5200;
-  const LAUNCH_ANGLE = -24 * Math.PI / 180;
+  const LAUNCH_ANGLE = -54 * Math.PI / 180;
   const cache = new WeakMap();
 
   function clamp(x, lo, hi) {
@@ -59,7 +59,7 @@
 
   function launch(world, power = 0, spin = 0, angleJit = 0, speedJit = 1) {
     const b = world.ball;
-    const speed = (2350 + clamp(power, 0, 1) * 1100) * speedJit;
+    const speed = (1250 + clamp(power, 0, 1) * 420) * speedJit;
     const angle = LAUNCH_ANGLE + angleJit;
 
     Object.assign(b, world.geometry.ballStart);
@@ -70,6 +70,7 @@
     world.active = true;
     world.slot = 0;
     world.restTime = 0;
+    world.flightTime = 0;
     world.capTime = 0;
     world.capId = null;
     world.accumulator = 0;
@@ -116,7 +117,7 @@
     if (vn < 0) {
       const incoming = -vn;
       const bottom = s.kind === 'slot-bottom' || s.kind === 'floor';
-      const restitution = incoming < 35 ? 0 : bottom ? (incoming > 260 ? 0.5 : 0.2) : s.kind === 'divider' ? 0.64 : 0.5;
+      const restitution = incoming < 35 ? 0 : bottom ? (incoming > 220 ? 0.55 : 0.15) : s.kind === 'divider' ? 0.62 : 0.95;
       const impulse = incoming * (1 + restitution);
 
       b.vx += nx * impulse;
@@ -165,20 +166,14 @@
     b.y += b.vy * h;
     b.angle += b.omega * h;
 
-    // Keep rebounds out of the open gutter beneath the launch ledge.
-    if (b.y > g.ledge.y + g.ledge.height + b.radius &&
-        b.x < tray.left + b.radius) {
-      b.x = tray.left + b.radius;
-      if (b.vx < 0) {
-        impact(world, -b.vx, 'wall');
-        b.vx *= -0.55;
-      }
-    }
+    world.flightTime = (world.flightTime || 0) + h;
 
     let cap = null;
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < world.colliders.length; i++) {
-        const contact = collide(world, world.colliders[i], h);
+        const c = world.colliders[i];
+        if (c.kind === 'ledge' && world.flightTime > 0.2) continue;
+        const contact = collide(world, c, h);
         if (contact) cap = contact;
       }
     }

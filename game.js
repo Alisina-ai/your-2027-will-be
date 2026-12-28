@@ -10,24 +10,24 @@
 
   const W = 1080;
   const H = 1920;
-  const BALL_RADIUS = 45;
+  const BALL_RADIUS = 52;
 
   const ledge = {
-    x: 0, y: 1114, width: 112, height: 46, corner: 5
+    x: 250, y: 990, width: 190, height: 30, corner: 8
   };
 
   const tray = {
-    left: ledge.width,
-    right: 1022,
-    top: 1634,
+    left: 20,
+    right: 1040,
+    top: 1344,
     bottom: H,
-    wallTop: 620,
-    dividerTop: 1634,
-    dividerRadius: 9,
-    cupBottom: 1788,
-    cupRadius: 42,
-    iconSize: 116,
-    iconCenterY: 1719,
+    wallTop: 960,
+    dividerTop: 1344,
+    dividerRadius: 11,
+    cupBottom: 1515,
+    cupRadius: 30,
+    iconSize: 112,
+    iconCenterY: 1438,
     slotCount: 7
   };
 
@@ -35,7 +35,7 @@
   tray.iconTop = tray.iconCenterY - tray.iconSize / 2;
 
   const ballStart = {
-    x: 65,
+    x: 345,
     y: ledge.y - BALL_RADIUS,
     radius: BALL_RADIUS,
     angle: 0
@@ -43,7 +43,7 @@
 
   // The club is drawn in local coordinates about its upper grip.
   const club = {
-    pivot: { x: 198, y: 665 },
+    pivot: { x: 478, y: 534 },
     length: 371,
     restAngle: 0.466,
     headWidth: 65,
@@ -95,21 +95,14 @@
   }
 
   const walls = [
-    segment('left-boundary', 'wall', 0, -H, 0, H, 0, { invisible: true }),
-    segment('right-boundary', 'wall', tray.right, -H, tray.right, tray.wallTop, 0, {
-      invisible: true
-    }),
-    segment('right-wall', 'wall', tray.right, tray.wallTop, tray.right, H),
-    segment('left-pillar', 'wall', ledge.width, ledge.y + ledge.height, ledge.width, tray.top),
-    segment('tray-left', 'wall', tray.left, tray.top, tray.left, H)
+    segment('left-boundary', 'wall', tray.left, -H, tray.left, H),
+    segment('right-boundary', 'wall', tray.right, -H, tray.right, H),
   ];
 
   const ledgeSegments = [
-    segment('ledge-top', 'ledge', 0, ledge.y, ledge.width, ledge.y),
-    segment('ledge-edge', 'ledge', ledge.width, ledge.y,
-      ledge.width, ledge.y + ledge.height),
-    segment('ledge-bottom', 'ledge', 0, ledge.y + ledge.height,
-      ledge.width, ledge.y + ledge.height)
+    segment('ledge-top', 'ledge', ledge.x, ledge.y, ledge.x + ledge.width, ledge.y),
+    segment('ledge-bottom', 'ledge', ledge.x, ledge.y + ledge.height,
+      ledge.x + ledge.width, ledge.y + ledge.height)
   ];
 
   const dividers = Array.from({ length: tray.slotCount - 1 }, (_, i) => {
@@ -337,14 +330,12 @@
   }
 
   function drawTray() {
-    fillWood(tray.left, tray.top, W - tray.left, H - tray.top);
+    fillWood(0, tray.top, W, H - tray.top);
 
     fillWood(tray.right, tray.wallTop, W - tray.right + 5,
       tray.top - tray.wallTop + 5, 5, true);
-    // left side wall above the ledge
-    fillWood(0, tray.wallTop, 30, ledge.y - tray.wallTop + 4, 5, true);
-    // left pillar under the ledge (like the original's side wall)
-    fillWood(0, ledge.y + ledge.height - 4, ledge.width, tray.top - ledge.y - ledge.height + 8);
+    // left side wall
+    fillWood(-5, tray.wallTop, tray.left + 5, tray.top - tray.wallTop + 5, 5, true);
 
     ctx.fillStyle = 'rgba(255,225,157,0.52)';
     ctx.fillRect(tray.right + 4, tray.wallTop, W - tray.right - 4, 3);
@@ -614,7 +605,7 @@
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     drawTitle();
-    drawLedge();
+    if (state.mode !== 'flying' && state.mode !== 'settled') drawLedge();
     drawTray();
     drawClub(state.clubAngle);
     drawBall(world.ball);
